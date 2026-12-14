@@ -1,23 +1,44 @@
-from pathlib import Path
+import os
 from typing import Literal, Optional
 
-import joblib
+import mlflow
+import mlflow.sklearn
 import pandas as pd
+
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
+from mlflow import MlflowClient
 
-MODEL_VERSION = "v3.0"
 
-BASE_DIR = Path(__file__).resolve().parent
+MLFLOW_TRACKING_URI = os.getenv(
+    "MLFLOW_TRACKING_URI",
+    "http://127.0.0.1:5000"
+)
 
-artifact = joblib.load(BASE_DIR / "model.pkl")
-model = artifact["model"]
-model_columns = artifact["columns"]
-age_median = artifact["age_median"]
+mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
+
+MODEL_NAME = "titanic-survival"
+MODEL_ALIAS = "champion"
+
+client = MlflowClient()
+
+version = client.get_model_version_by_alias(
+    MODEL_NAME,
+    MODEL_ALIAS
+).version
+
+model = mlflow.sklearn.load_model(
+    f"models:/{MODEL_NAME}@{MODEL_ALIAS}"
+)
+
+MODEL_VERSION = f"v{version}"
+
+print(f"Loaded model: {MODEL_NAME}, version: {version}")
+
 
 app = FastAPI(
     title="Titanic Inference API",
-    version=MODEL_VERSION,
+    version="4.0"
 )
 
 
@@ -35,24 +56,19 @@ def health() -> dict:
     return {"status": "ok"}
 
 
+@app.post("/infer")
 @app.post("/predict")
 def predict(passenger: Passenger) -> dict:
+
     row = pd.DataFrame([passenger.model_dump()])
 
-    row["Age"] = row["Age"].fillna(age_median)
-
-    row = pd.get_dummies(
-        row,
-        columns=["Sex"],
-        dtype=int,
-    )
-
-    row = row.reindex(
-        columns=model_columns,
-        fill_value=0,
-    )
+    row["Age"] = pd.to_numeric(
+        row["Age"],
+        errors="coerce"
+    ).astype(float)
 
     class_index = list(model.classes_).index(1)
+
     probability = float(
         model.predict_proba(row)[0][class_index]
     )
@@ -61,5 +77,5 @@ def predict(passenger: Passenger) -> dict:
         "model_version": MODEL_VERSION,
         "variant": "titanic",
         "survival_probability": round(probability, 4),
-        "survived": bool(probability >= 0.5),
+        "survived": bool(probability >= 0.5)
     }

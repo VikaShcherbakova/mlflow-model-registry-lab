@@ -17,11 +17,8 @@ spec:
     spec:
       containers:
         - name: mlflow
-          image: mlflow-lab:2.22.0
+          image: mlflow-lab:lab7-ready
           imagePullPolicy: Never
-          workingDir: /mlflow
-          securityContext:
-            runAsUser: 0
           command:
             - python
             - -m

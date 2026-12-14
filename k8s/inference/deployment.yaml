@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: inference-api
-  namespace: ml-inference-student21
+  namespace: mlflow-model-registry
 spec:
   replicas: 1
   selector:
@@ -15,12 +15,16 @@ spec:
     spec:
       containers:
         - name: inference-api
-          image: inference-api:v3.0
+          image: inference-api:v4.0
+          imagePullPolicy: Never
           ports:
             - containerPort: 8000
+          env:
+            - name: MLFLOW_TRACKING_URI
+              value: "http://mlflow:5000"
           readinessProbe:
             httpGet:
               path: /health
               port: 8000
-            initialDelaySeconds: 3
+            initialDelaySeconds: 5
             periodSeconds: 5

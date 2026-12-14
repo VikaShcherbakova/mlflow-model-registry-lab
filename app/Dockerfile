@@ -1,12 +1,17 @@
-FROM python:3.11-slim
+FROM mlflow-lab:lab7-ready
 
-WORKDIR /mlflow
+WORKDIR /app
 
-RUN pip install --no-cache-dir \
-    mlflow==2.22.0 \
-    sqlalchemy==2.0.40 \
-    alembic==1.15.2
+COPY requirements.txt .
 
-EXPOSE 5000
+RUN pip install --no-cache-dir -r requirements.txt
 
-ENTRYPOINT ["python", "-m", "mlflow"]
+RUN pip check
+
+COPY main.py .
+
+EXPOSE 8000
+
+ENTRYPOINT []
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
